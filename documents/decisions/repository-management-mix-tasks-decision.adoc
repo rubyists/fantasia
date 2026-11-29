@@ -130,6 +130,45 @@ tracked +api_key+ value must be omitted or reference an environment variable.
 The Stokowski parser only parses the workflow and exposes the values needed to
 enforce that policy.
 
+== Amendment: bootstrap alias and Linear CLI profile
+
+Accepted Nov 27, 2026.
+
+Keep +mix setup+ unchanged so CI and explicit checkouts do not mutate Git
+submodules or configure local Linear profiles.
+
+Add a second root alias, +mix bootstrap+, in +mix.exs+:
+
+[source,elixir]
+----
+[
+  bootstrap: [&bootstrap/1],
+  setup: ["deps.get", "compile", "linear.setup"]
+]
+----
+
++mix bootstrap+ runs before compilation so it can initialize missing top-level
+submodules (such as +vendor/Continuum+ and +vendor/linear-cli+) without
+altering already-initialized checkouts.
+It then runs +mix setup+ when required outputs or +_build/.fantasia-setup.stamp+
+are missing or older than the Mix project files and lockfiles, followed by
++mix linear.profile+.
+Pass +--force+ to re-run setup and profile activation unconditionally.
+
++mix linear.profile+ lives in +apps/repo_management+ as a normal compiled Mix
+task.
+When +LINEAR_API_KEY+ is set, it checks whether the vendored CLI is already
+compiled with +fantasia+ active; otherwise it activates the +fantasia+ profile
+in +vendor/linear-cli+ for team +EXT+ and project +Fantasia+, creating it first
+if it does not exist.
+When +LINEAR_API_KEY+ is unset, it skips profile setup and exits cleanly.
+
+The root +mise.toml+ exposes +submodules+, +setup+, +linear_profile+, and
++bootstrap+ tasks with +sources+ and +outputs+ freshness checks, and wires
++bootstrap+ to the +enter+ hook so contributors with +mise+ auto-loading can
+run +mix lc i ls+ immediately after entering the checkout without repeating
+setup work on every entry.
+
 == Evidence
 
 An isolated clean umbrella verified the accepted bootstrap sequence:

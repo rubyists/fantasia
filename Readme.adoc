@@ -60,8 +60,19 @@ opt-in mode after the no-database workflow reaches parity.
 
 ## Installation
 
-Initialize the submodules and install the toolchain pinned in the root link:mise.toml[mise.toml],
-then prepare the umbrella from the repository root:
+Install the toolchain pinned in link:mise.toml[mise.toml], then bootstrap the repository from the root directory:
+
+[source,shell]
+----
+mise install
+mise run bootstrap
+----
+
+If you use `mise` auto-loading, entering the repository runs the `bootstrap` hook automatically.
+The `bootstrap` task initializes missing submodules, runs `mix setup`, and activates the `fantasia` Linear CLI profile (`EXT` / `Fantasia`) when `LINEAR_API_KEY` is set.
+Once `mise` finishes, `mix lc i ls` works immediately.
+
+For CI or explicit manual setup after recursive checkout:
 
 [source,shell]
 ----

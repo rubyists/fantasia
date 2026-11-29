@@ -5,6 +5,19 @@ mise toolchain.
 
 ## Setup and verification
 
+If you use `mise` shell activation, entering the repository root runs the `bootstrap` task automatically.
+The `bootstrap` task initializes missing submodules, runs `mix setup`, and activates the `fantasia` Linear CLI profile when `LINEAR_API_KEY` is set.
+After `mise` finishes, `mix lc i ls` works immediately.
+
+To run the tasks directly:
+
+```shell
+mise install
+mise run bootstrap
+```
+
+Or run the explicit Mix sequence:
+
 ```shell
 git submodule update --init --recursive
 mise install

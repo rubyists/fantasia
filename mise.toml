@@ -5,3 +5,79 @@ python = "3.14.7"
 uv = "0.12.16"
 codex = "0.155.1"
 claude = "2.1.276"
+
+[tasks.submodules]
+description = "Initialize uninitialized Git submodules"
+sources = [".gitmodules"]
+outputs = [
+  "vendor/Continuum/.git",
+  "vendor/linear-cli/.git",
+  "vendor/stokowski/.git",
+  "vendor/drafter/.git",
+  "_build/.fantasia-submodules.stamp",
+]
+run = """
+if [ -e .git ] && [ -f .gitmodules ]; then
+  missing=$(git submodule status | awk '/^-/{print $2}')
+  if [ -n "$missing" ]; then
+    git submodule update --init -- $missing
+  fi
+fi
+mkdir -p _build
+touch _build/.fantasia-submodules.stamp
+"""
+
+[tasks.setup]
+description = "Set up the umbrella and vendored Linear CLI dependencies"
+wait_for = ["submodules"]
+sources = [
+  "mix.exs",
+  "mix.lock",
+  "apps/*/mix.exs",
+  "apps/repo_management/lib/**/*.ex",
+  "vendor/linear-cli/mix.exs",
+  "vendor/linear-cli/mix.lock",
+  "vendor/linear-cli/app/mix.exs",
+  "vendor/linear-cli/app/mix.lock",
+]
+outputs = [
+  "_build/dev/lib/repo_management/ebin/Elixir.Mix.Tasks.Lc.beam",
+  "_build/dev/lib/repo_management/ebin/Elixir.Mix.Tasks.Linear.Profile.beam",
+  "vendor/linear-cli/deps/req/mix.exs",
+  "vendor/linear-cli/app/deps/ash/mix.exs",
+  "_build/.fantasia-setup.stamp",
+]
+run = """
+mix setup
+mkdir -p _build
+touch _build/.fantasia-setup.stamp
+"""
+
+[tasks.linear_profile]
+description = "Create and use the Fantasia Linear CLI profile for the EXT team"
+depends = ["setup"]
+wait_for = ["submodules"]
+run = """
+if [ -z "${LINEAR_API_KEY:-}" ]; then
+  exit 0
+fi
+env_name="${MIX_ENV:-dev}"
+profile_db="vendor/linear-cli/app/profiles_dev.db"
+if [ "$env_name" = "prod" ]; then
+  profile_db="${HOME}/.linear_cli/profiles.db"
+fi
+if [ -f "vendor/linear-cli/app/_build/${env_name}/lib/linear_cli/ebin/Elixir.LinearCli.CLI.beam" ] &&
+   [ -f "$profile_db" ] &&
+   command -v sqlite3 >/dev/null 2>&1 &&
+   [ "$(sqlite3 -init /dev/null -batch -noheader -cmd '.mode list' "$profile_db" 'SELECT name FROM profiles WHERE active = 1;' 2>/dev/null)" = "fantasia" ]; then
+  exit 0
+fi
+mix linear.profile
+"""
+
+[tasks.bootstrap]
+description = "Bootstrap submodules, dependencies, and Linear CLI profile"
+depends = ["submodules", "linear_profile"]
+
+[hooks]
+enter = [{ task = "bootstrap" }]
